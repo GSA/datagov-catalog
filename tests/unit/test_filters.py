@@ -6,6 +6,7 @@ from app.filters import (
     badge_color_stylesheet,
     dcatus_to_schema_org_jsonld,
     extract_landing_page_url,
+    fill_jsonld_placeholders,
     first_contact_point,
     format_dcat_date,
     format_icon_class,
@@ -18,6 +19,7 @@ from app.filters import (
     resolve_resource_format,
     resource_format_badge,
 )
+from tests.contrast import contrast_ratio
 
 
 def test_remove_html_tags(html_tags_within_text):
@@ -53,6 +55,44 @@ class TestFirstContactPoint:
 
     def test_none_returns_empty_dict(self):
         assert first_contact_point(None) == {}
+
+
+class TestFillJsonldPlaceholders:
+    @pytest.mark.parametrize("object_type", ["DataService", "dcat:DataService"])
+    def test_fills_optional_data_service_description(self, object_type):
+        dcatus = {"@type": object_type, "title": "Example service"}
+
+        filled = fill_jsonld_placeholders(dcatus)
+
+        assert filled["description"] == (
+            "No description has been provided for this data service."
+        )
+        assert "description" not in dcatus
+
+    def test_preserves_data_service_description(self):
+        dcatus = {
+            "@type": "DataService",
+            "title": "Example service",
+            "description": "Description from the publisher.",
+        }
+
+        assert fill_jsonld_placeholders(dcatus)["description"] == dcatus["description"]
+
+    @pytest.mark.parametrize("object_type", ["Dataset", "DatasetSeries"])
+    def test_does_not_fill_schema_required_fields(self, object_type):
+        dcatus = {"@type": object_type, "title": "Example"}
+
+        assert fill_jsonld_placeholders(dcatus) == dcatus
+
+
+def test_data_service_jsonld_uses_description_placeholder():
+    jsonld = dcatus_to_schema_org_jsonld(
+        {"@type": "DataService", "title": "Example service"}
+    )
+
+    assert jsonld["description"] == (
+        "No description has been provided for this data service."
+    )
 
 
 def test_dcatus_to_schema_org_jsonld(dcatus_dataset):
@@ -218,12 +258,33 @@ class TestBadgeColorStylesheet:
         css = badge_color_stylesheet()
         for key in known_format_badges():
             badge = resource_format_badge({"format": key})
-            assert f".{badge['color_class']} {{" in css
+            assert (
+                f"ul.dataset-resources li .label.{badge['color_class']} "
+                f"{{ background-color: {badge['color']}; }}"
+            ) in css
 
     def test_covers_default_color(self):
         css = badge_color_stylesheet()
         badge = resource_format_badge({})
-        assert f".{badge['color_class']} {{" in css
+        assert (
+            f"ul.dataset-resources li .label.{badge['color_class']} "
+            f"{{ background-color: {badge['color']}; }}"
+        ) in css
+
+
+@pytest.mark.parametrize("fmt", [*known_format_badges(), "unknown-format", None])
+def test_badge_palette_meets_small_text_contrast(fmt):
+    badge = resource_format_badge({"format": fmt})
+    background = tuple(bytes.fromhex(badge["color"].lstrip("#")))
+    assert contrast_ratio((255, 255, 255), background) >= 4.5, badge
+
+
+@pytest.mark.parametrize(
+    "foreground,background,expected",
+    [((255, 255, 255), (0, 0, 0), 21), ((255, 255, 255), (255, 255, 255), 1)],
+)
+def test_contrast_calculation_reference_values(foreground, background, expected):
+    assert contrast_ratio(foreground, background) == expected
 
 
 class TestParseDatetime:
