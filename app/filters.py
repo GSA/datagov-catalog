@@ -180,7 +180,13 @@ def badge_color_stylesheet() -> str:
         {color for _, _, color in _FORMAT_INFO.values() if color}
         | {_BADGE_DEFAULT_COLOR}
     )
-    rules = (f".{badge_color_class(c)} {{ background-color: {c}; }}" for c in colors)
+    # Outrank the neutral fallback in `ul.dataset-resources li .label`,
+    # regardless of the order of the generated style block and compiled CSS.
+    rules = (
+        f"ul.dataset-resources li .label.{badge_color_class(c)} "
+        f"{{ background-color: {c}; }}"
+        for c in colors
+    )
     return "\n".join(rules)
 
 
@@ -556,12 +562,33 @@ def jsonld_distributions(dcatus: dict):
     return output
 
 
+_JSONLD_PLACEHOLDERS = {
+    "DataService": {
+        "description": "No description has been provided for this data service.",
+    },
+}
+
+
+def fill_jsonld_placeholders(dcatus: dict) -> dict:
+    """Fill Google-required fields that are optional for a DCAT object type."""
+    filled = dcatus.copy()
+    object_type = str(filled.get("@type", "Dataset")).rsplit(":", 1)[-1]
+
+    for field, placeholder in _JSONLD_PLACEHOLDERS.get(object_type, {}).items():
+        if not filled.get(field):
+            filled[field] = placeholder
+
+    return filled
+
+
 def dcatus_to_schema_org_jsonld(dcatus: dict):
     """
     converts dcatus into schema.org jsonld for google search compatibility
 
     all inputs are valid dcatus
     """
+
+    dcatus = fill_jsonld_placeholders(dcatus)
 
     return {
         "@context": "https://schema.org/",
@@ -634,6 +661,7 @@ __all__ = [
     "is_json",
     "parse_datetime",
     "format_dcat_date",
+    "fill_jsonld_placeholders",
     "dcatus_to_schema_org_jsonld",
     "normalize_publisher_name",
     "normalize_license",
