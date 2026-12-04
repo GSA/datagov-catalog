@@ -448,6 +448,15 @@ class TestExtractLandingPageUrl:
         result = extract_landing_page_url(landing_page)
         assert result == "https://example.gov/dataset/456"
 
+    def test_extract_landing_page_url_from_document_access_url(self):
+        landing_page = {
+            "@type": "Document",
+            "title": "Sample Dataset Landing Page",
+            "accessURL": "https://example.gov/datasets/sample-dcat-3-0",
+        }
+        result = extract_landing_page_url(landing_page)
+        assert result == "https://example.gov/datasets/sample-dcat-3-0"
+
     def test_extract_landing_page_url_from_array(self):
         landing_page = [
             {"@type": "dcat:Resource", "@id": "https://example.gov/dataset/789"}

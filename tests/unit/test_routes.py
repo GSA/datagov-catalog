@@ -3532,6 +3532,42 @@ def test_dataset_detail_landing_page_object_format(
     assert "https://example.gov/dataset-obj" in html
 
 
+def test_dataset_detail_landing_page_document_access_url_without_distributions(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-document",
+        "slug": "test-landing-document",
+        "dcat": {
+            "title": "Test Dataset",
+            "description": "Test",
+            "landingPage": {
+                "@type": "Document",
+                "accessURL": "https://example.gov/datasets/sample-dcat-3-0",
+            },
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.data, "html.parser")
+    landing_page_link = soup.select_one(
+        ".resources-list__item--landing-page .resources-list__actions a"
+    )
+    assert landing_page_link is not None
+    assert landing_page_link["href"] == "https://example.gov/datasets/sample-dcat-3-0"
+
+
 def test_dataset_detail_without_landing_page(interface_with_dataset, db_client):
     dataset = interface_with_dataset.get_dataset_by_slug("test")
     if "landingPage" in dataset.dcat:
