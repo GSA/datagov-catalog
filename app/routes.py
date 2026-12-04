@@ -1244,6 +1244,20 @@ def openapi_docs():
     return render_template("swagger.html")
 
 
+CONTACT_SEND_ERROR_MSG = (
+    "Sorry, there was an error sending your message. Please try again later."
+)
+
+
+def _contact_referrer() -> str:
+    """Return the referrer if it is a local path, otherwise the home page."""
+    referrer = (request.referrer or "").replace("\\", "/")
+    parsed = urlparse(referrer)
+    if parsed.scheme or parsed.netloc:
+        return url_for("main.index")
+    return referrer or url_for("main.index")
+
+
 def _contact_error(error_msg: str, referrer: str):
     """
     Handle contact form validation errors consistently.
@@ -1277,7 +1291,16 @@ def contact_submit():
     honeypot = request.form.get("website", "")
     if honeypot:
         logger.warning("[CONTACT FORM] Submission blocked: honeypot")
-        return redirect(url_for("main.index"))
+        # Same wording as a delivery failure, so bots can't tell they were caught
+        # and a person caught by mistake knows the message was not sent.
+        if htmx:
+            return render_template(
+                "components/contact_alert.html",
+                message=CONTACT_SEND_ERROR_MSG,
+                category="error",
+            )
+        flash(CONTACT_SEND_ERROR_MSG, "error")
+        return redirect(_contact_referrer())
 
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip()
@@ -1287,13 +1310,7 @@ def contact_submit():
 
     logger.info(f"[CONTACT FORM] Received submission from {email}")
 
-    referrer = request.referrer or ""
-    normalized_referrer = referrer.replace("\\", "/")
-    parsed = urlparse(normalized_referrer)
-    if parsed.scheme or parsed.netloc:
-        referrer = url_for("main.index")
-    else:
-        referrer = normalized_referrer or url_for("main.index")
+    referrer = _contact_referrer()
 
     if not all([name, email, subject, message]):
         return _contact_error("All fields are required.", referrer)
@@ -1403,13 +1420,12 @@ This message was sent via the Data.gov contact widget.
                 "components/contact_alert.html", message=success_msg, category="success"
             )
     else:
-        error_msg = (
-            "Sorry, there was an error sending your message. Please try again later."
-        )
-        flash(error_msg, "error")
+        flash(CONTACT_SEND_ERROR_MSG, "error")
         if htmx:
             return render_template(
-                "components/contact_alert.html", message=error_msg, category="error"
+                "components/contact_alert.html",
+                message=CONTACT_SEND_ERROR_MSG,
+                category="error",
             )
 
     return redirect(referrer)
