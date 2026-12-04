@@ -16,7 +16,7 @@ from app.database.interface import (
     DB_SERIALIZATION_RETRY_ATTEMPTS,
     DB_SERIALIZATION_RETRY_DELAY_SECONDS,
 )
-from app.models import Dataset, Organization
+from app.models import Dataset, HarvestRecord, Organization
 from app.search.queries.criteria import SearchCriteria
 from app.search.reader import SearchResult
 from tests.fixtures import HARVEST_RECORD_ID
@@ -3165,12 +3165,54 @@ def test_index_collection(interface_with_dataset, db_client):
     # an awkward space between them
     assert (
         re.sub(r"[\r\n]+", "", collection_count.text.strip())
-        == "3                    dataset  in this collection"
+        == "3                    datasets in this collection"
     )
 
     collection_datasets = soup.select("li.organization-datasets__item")
     assert collection_datasets is not None
     assert len(collection_datasets) == 3
+
+
+def test_index_collection_counts_past_one_page(
+    interface_with_dataset, db_client, opensearch_writer
+):
+    """A collection with more children than one page of results shows the same
+    total in the collection card and the results header.
+    """
+    parent = "https://subdomain.domain/parent/example.shp.iso.xml"
+    dataset_dict = interface_with_dataset.db.query(Dataset).first().to_dict()
+    for i in range(20):
+        dataset_dict["id"] = f"collection-child-{i}"
+        dataset_dict["slug"] = f"collection-child-{i}"
+        dataset_dict["dcat"] = {
+            "title": f"Collection child {i}",
+            "identifier": f"https://example.gov/collection-child-{i}",
+            "isPartOf": parent,
+        }
+        dataset = add_dataset_with_harvest_record(interface_with_dataset, dataset_dict)
+        interface_with_dataset.db.flush()
+        harvest_record = interface_with_dataset.db.get(
+            HarvestRecord, dataset.harvest_record_id
+        )
+        harvest_record.parent_identifier = parent
+    interface_with_dataset.db.commit()
+    opensearch_writer.index_datasets(interface_with_dataset.db.query(Dataset))
+
+    with patch("app.routes.interface", interface_with_dataset):
+        response = db_client.get("/", query_string={"collection": parent})
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.text, "html.parser")
+
+    # the 3 fixture children plus the 20 added here
+    card_footer = soup.select_one("div.collection-card__footer")
+    assert card_footer is not None
+    card_count = card_footer.find_all(recursive=False)[1]
+    assert card_count.text.strip() == "23 datasets in this collection"
+
+    header_count = soup.select_one("div.usa-prose p.text-base-dark")
+    assert header_count is not None
+    assert " ".join(header_count.text.split()) == "23 datasets in this collection"
 
 
 def test_index_collection_root_without_ispartof(interface_with_dataset, db_client):
