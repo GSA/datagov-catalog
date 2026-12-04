@@ -641,6 +641,44 @@ def normalize_access_level(dcat: dict) -> str | None:
     return normalize_access_rights(dcat.get("accessRights"), dcat.get("accessLevel"))
 
 
+LANDING_PAGE_URL_KEYS = ("accessURL", "@id", "url")
+
+
+def extract_landing_page_url(landing_page):
+    """
+    Extract landing page URL from various DCAT formats.
+
+    DCAT-US landingPage can be:
+    - String: "https://example.gov/dataset"
+    - Object: {"@type": "Document", "accessURL": "https://..."}
+      or {"@type": "...", "@id": "https://..."}
+    - Array of strings or objects (first item is used)
+
+    Args:
+        landing_page: Landing page value from dataset.dcat
+
+    Returns:
+        URL string or None
+    """
+    if isinstance(landing_page, list):
+        landing_page = landing_page[0] if landing_page else None
+
+    if isinstance(landing_page, dict):
+        landing_page = next(
+            (
+                landing_page[key]
+                for key in LANDING_PAGE_URL_KEYS
+                if landing_page.get(key)
+            ),
+            None,
+        )
+
+    if isinstance(landing_page, str):
+        return landing_page.strip() or None
+
+    return None
+
+
 __all__ = [
     "usa_icon",
     "format_dcat_value",
@@ -666,4 +704,5 @@ __all__ = [
     "normalize_publisher_name",
     "normalize_license",
     "normalize_access_level",
+    "extract_landing_page_url",
 ]
