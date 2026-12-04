@@ -3165,7 +3165,7 @@ def test_index_collection(interface_with_dataset, db_client):
     # an awkward space between them
     assert (
         re.sub(r"[\r\n]+", "", collection_count.text.strip())
-        == "3                    dataset  in this collection"
+        == "3                    datasets in this collection"
     )
 
     collection_datasets = soup.select("li.organization-datasets__item")

@@ -481,11 +481,9 @@ def index():
         pop_doc_by_identifier(datasets, collection)
 
         # get the collection count (regardless of the existing query)
-        collection_data["count"] = len(
-            interface.search_datasets(
-                SearchCriteria.from_values(filters={"collection": collection})
-            ).results
-        )
+        collection_data["count"] = interface.search_datasets(
+            SearchCriteria.from_values(filters={"collection": collection})
+        ).total
 
         # need to get the parent by exact match so using 'slug' because it's a 'keyword'
         parent_db = interface.get_dataset_by_dcat_identifier(collection)
