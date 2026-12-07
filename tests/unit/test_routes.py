@@ -1899,6 +1899,10 @@ def test_index_page_has_filters_sidebar(db_client):
     last_harvested_option = soup.find("option", {"value": "last_harvested_date"})
     assert last_harvested_option is not None
 
+    # Check sort has title option
+    title_option = soup.find("option", {"value": "title"})
+    assert title_option is not None
+
     # Check sort has distance option (disabled without geography)
     distance_option = soup.find("option", {"value": "distance"})
     assert distance_option is not None
@@ -1982,6 +1986,36 @@ def test_index_page_last_harvested_sort_preserved(db_client):
     hidden_sort_input = soup.find("input", {"name": "sort", "type": "hidden"})
     assert hidden_sort_input is not None
     assert hidden_sort_input.get("value") == "last_harvested_date"
+
+
+def test_index_page_title_sort_preserved(db_client):
+    """Test that title sort selection is preserved between requests."""
+    response = db_client.get("/?q=climate&per_page=10&sort=title")
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.text, "html.parser")
+
+    title_option = soup.select_one('#sort-select option[value="title"]')
+    assert title_option.get_text(strip=True) == "Title (A-Z)"
+    assert "selected" in title_option.attrs
+
+    hidden_sort_input = soup.find("input", {"name": "sort", "type": "hidden"})
+    assert hidden_sort_input.get("value") == "title"
+
+
+def test_organization_page_title_sort_preserved(interface_with_dataset, db_client):
+    """Test that title sort selection is preserved on organization pages."""
+    organization = interface_with_dataset.db.query(Organization).first()
+    with patch("app.routes.interface", interface_with_dataset):
+        response = db_client.get(
+            f"/organization/{organization.slug}",
+            query_string={"q": "health", "sort": "title"},
+        )
+    assert response.status_code == 200
+
+    soup = BeautifulSoup(response.text, "html.parser")
+    title_option = soup.select_one('#sort-select option[value="title"]')
+    assert "selected" in title_option.attrs
 
 
 def test_index_page_lists_results_without_query(db_client):
@@ -3369,6 +3403,212 @@ def test_dataset_detail_tag_links_point_to_keyword_search(
         found_keywords.add(qs["keyword"][0])
 
     assert found_keywords == expected_keywords
+
+
+def test_dataset_detail_includes_landing_page_in_template(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-page-display",
+        "slug": "test-landing-page-display",
+        "dcat": {
+            "title": "Test Dataset with Landing Page",
+            "description": "Test dataset",
+            "landingPage": "https://example.gov/dataset/landing",
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    html = response.data.decode()
+
+    assert "https://example.gov/dataset/landing" in html
+    assert "Landing Page" in html
+
+
+def test_dataset_detail_landing_page_string_format(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-string",
+        "slug": "test-landing-string",
+        "dcat": {
+            "title": "Test Dataset",
+            "description": "Test",
+            "landingPage": "https://example.gov/dataset",
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    html = response.data.decode()
+    assert "Landing Page" in html
+    assert "https://example.gov/dataset" in html
+
+
+def test_dataset_detail_landing_page_without_distributions(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-no-dist",
+        "slug": "test-landing-no-dist",
+        "dcat": {
+            "title": "Test Dataset",
+            "description": "Test",
+            "landingPage": "https://example.gov/dataset",
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.data, "html.parser")
+    items = soup.select(".resources-list--main .resources-list__item")
+    assert len(items) == 1
+    assert "resources-list__item--landing-page" in items[0]["class"]
+    assert "Resource 1" not in response.data.decode()
+    assert "1 resource available" in soup.select_one(".resources-label").text
+
+
+def test_dataset_detail_landing_page_object_format(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-object",
+        "slug": "test-landing-object",
+        "dcat": {
+            "title": "Test Dataset",
+            "description": "Test",
+            "landingPage": {
+                "@type": "dcat:Resource",
+                "@id": "https://example.gov/dataset-obj",
+            },
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    html = response.data.decode()
+    assert "Landing Page" in html
+    assert "https://example.gov/dataset-obj" in html
+
+
+def test_dataset_detail_landing_page_document_access_url_without_distributions(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-document",
+        "slug": "test-landing-document",
+        "dcat": {
+            "title": "Test Dataset",
+            "description": "Test",
+            "landingPage": {
+                "@type": "Document",
+                "accessURL": "https://example.gov/datasets/sample-dcat-3-0",
+            },
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.data, "html.parser")
+    landing_page_link = soup.select_one(
+        ".resources-list__item--landing-page .resources-list__actions a"
+    )
+    assert landing_page_link is not None
+    assert landing_page_link["href"] == "https://example.gov/datasets/sample-dcat-3-0"
+
+
+def test_dataset_detail_without_landing_page(interface_with_dataset, db_client):
+    dataset = interface_with_dataset.get_dataset_by_slug("test")
+    if "landingPage" in dataset.dcat:
+        dataset.dcat.pop("landingPage")
+    interface_with_dataset.db.commit()
+
+    with patch("app.routes.interface", interface_with_dataset):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+
+
+def test_dataset_detail_landing_page_has_visit_page_button(
+    interface_with_harvest_source, db_client, fixture_data
+):
+    from app.models import Dataset
+
+    dataset_data = {
+        "id": "test-landing-visit",
+        "slug": "test-landing-visit",
+        "dcat": {
+            "title": "Test Dataset",
+            "description": "Test",
+            "landingPage": "https://example.gov/dataset",
+            "contactPoint": {"fn": "Test", "hasEmail": "mailto:test@example.gov"},
+        },
+        "harvest_source_id": fixture_data["harvest_source"]["id"],
+        "organization_id": fixture_data["organization"][0]["id"],
+    }
+    dataset = Dataset(**dataset_data)
+    interface_with_harvest_source.db.add(dataset)
+    interface_with_harvest_source.db.commit()
+
+    with patch("app.routes.interface", interface_with_harvest_source):
+        response = db_client.get(f"/dataset/{dataset.slug}")
+
+    assert response.status_code == 200
+    html = response.data.decode()
+
+    assert "Visit Page" in html
+    assert 'href="https://example.gov/dataset"' in html
 
 
 def test_keywords_api_returns_all_when_no_search(db_client):
