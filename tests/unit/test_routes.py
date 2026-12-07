@@ -3165,12 +3165,43 @@ def test_index_collection(interface_with_dataset, db_client):
     # an awkward space between them
     assert (
         re.sub(r"[\r\n]+", "", collection_count.text.strip())
-        == "3                    dataset  in this collection"
+        == "3                    datasets in this collection"
     )
 
     collection_datasets = soup.select("li.organization-datasets__item")
     assert collection_datasets is not None
     assert len(collection_datasets) == 3
+
+
+def test_index_collection_count_exceeds_page_size(
+    interface_with_dataset, db_client, opensearch_writer
+):
+    collection_id = "https://subdomain.domain/parent/example.shp.iso.xml"
+    dataset_dict = interface_with_dataset.db.query(Dataset).first().to_dict()
+    for i in range(22):
+        dataset_dict["id"] = f"collection-child-{i}"
+        dataset_dict["slug"] = f"collection-child-{i}"
+        dataset_dict["dcat"] = {
+            "title": f"collection-child-{i}",
+            "identifier": f"collection-child-{i}",
+        }
+        add_dataset_with_harvest_record(
+            interface_with_dataset, dataset_dict, parent_identifier=collection_id
+        )
+    interface_with_dataset.db.commit()
+    opensearch_writer.index_datasets(interface_with_dataset.db.query(Dataset))
+
+    with patch("app.routes.interface", interface_with_dataset):
+        response = db_client.get("/", query_string={"collection": collection_id})
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.text, "html.parser")
+
+    card_count = soup.select_one("span.collection-card__dataset-count")
+    assert card_count.text.strip() == "25 datasets in this collection"
+
+    header_count = soup.select_one("div.usa-prose p.text-base-dark")
+    assert " ".join(header_count.text.split()) == "25 datasets in this collection"
 
 
 def test_index_collection_root_without_ispartof(interface_with_dataset, db_client):
