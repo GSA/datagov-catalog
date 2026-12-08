@@ -9,7 +9,7 @@ def unique_harvest_record_id(dataset_id: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"datagov-catalog-test:{dataset_id}"))
 
 
-def add_dataset_with_harvest_record(interface, dataset_data):
+def add_dataset_with_harvest_record(interface, dataset_data, parent_identifier=None):
     dataset_data = copy.deepcopy(dataset_data)
     dataset_data["harvest_record_id"] = unique_harvest_record_id(dataset_data["id"])
 
@@ -22,6 +22,7 @@ def add_dataset_with_harvest_record(interface, dataset_data):
             identifier=dcat.get("identifier", dataset_data["slug"]),
             source_raw=json.dumps(dcat, default=str),
             source_transform=dcat,
+            parent_identifier=parent_identifier,
         )
     )
 
