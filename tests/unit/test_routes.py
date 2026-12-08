@@ -238,6 +238,40 @@ def test_search_api_pagination(interface_with_dataset, db_client, opensearch_wri
         assert len(response.json["results"]) >= 11
 
 
+def _search_result_slugs(db_client, query):
+    response = db_client.get("/search", query_string={"q": query, "per_page": "100"})
+    assert response.status_code == 200
+    return {result["slug"] for result in response.json["results"]}
+
+
+def test_search_api_phrase_plus_word_requires_both(interface_with_dataset, db_client):
+    with patch("app.routes.interface", interface_with_dataset):
+        slugs = _search_result_slugs(db_client, '"health food" statistics')
+
+    assert "health-food-access" in slugs
+    assert "test-health-data" not in slugs
+    assert "test-climate-environment" not in slugs
+
+
+def test_search_api_two_phrases_without_or_requires_both(
+    interface_with_dataset, db_client
+):
+    with patch("app.routes.interface", interface_with_dataset):
+        slugs = _search_result_slugs(db_client, '"health food" "national statistics"')
+
+    assert "health-food-access" in slugs
+    assert "test-health-data" not in slugs
+
+
+def test_search_api_unmatched_phrase_plus_word_returns_no_results(
+    interface_with_dataset, db_client
+):
+    with patch("app.routes.interface", interface_with_dataset):
+        slugs = _search_result_slugs(db_client, '"zzzqqq nomatch" health')
+
+    assert slugs == set()
+
+
 def test_search_api_rejects_too_large_per_page(db_client):
     response = db_client.get("/search", query_string={"per_page": "1001"})
 
