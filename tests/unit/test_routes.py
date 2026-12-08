@@ -3204,6 +3204,37 @@ def test_index_collection_count_exceeds_page_size(
     assert " ".join(header_count.text.split()) == "25 datasets in this collection"
 
 
+def test_index_collection_count_uses_thousands_separator(
+    interface_with_dataset, db_client
+):
+    collection_id = "https://subdomain.domain/parent/example.shp.iso.xml"
+    search_datasets = interface_with_dataset.search_datasets
+
+    def search_with_large_total(*args, **kwargs):
+        result = search_datasets(*args, **kwargs)
+        result.total = 6360
+        return result
+
+    with (
+        patch("app.routes.interface", interface_with_dataset),
+        patch.object(
+            interface_with_dataset,
+            "search_datasets",
+            side_effect=search_with_large_total,
+        ),
+    ):
+        response = db_client.get("/", query_string={"collection": collection_id})
+
+    assert response.status_code == 200
+    soup = BeautifulSoup(response.text, "html.parser")
+
+    card_count = soup.select_one("span.collection-card__dataset-count")
+    assert card_count.text.strip() == "6,360 datasets in this collection"
+
+    header_count = soup.select_one("div.usa-prose p.text-base-dark")
+    assert " ".join(header_count.text.split()) == "6,360 datasets in this collection"
+
+
 def test_index_collection_root_without_ispartof(interface_with_dataset, db_client):
     """A collection root (data_service/data_series) has no dcat.isPartOf of its own,
     i.e. it doesn't belong to a further parent collection, so the collection card
