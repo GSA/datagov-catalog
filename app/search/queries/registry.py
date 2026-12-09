@@ -243,6 +243,8 @@ def parse_search_query(query: str) -> dict[str, Any] | None:
     Examples:
         '"poor food"' -> {'has_or': False, 'terms': [{'text': 'poor food',
             'type': 'phrase'}]}
+        '"poor food" health' -> {'has_or': False, 'terms': [{'text': 'poor food',
+            'type': 'phrase'}, {'text': 'health', 'type': 'term'}]}
         'food OR health' -> {'has_or': True, 'terms': [{'text': 'food', 'type':
             'term'}, {'text': 'health', 'type': 'term'}]}
         '"poor food" OR health' -> {'has_or': True, 'terms': [{'text': 'poor food',
@@ -359,29 +361,20 @@ def build_base_query(query: str) -> dict[str, Any]:
     parsed_query = parse_search_query(query) if query else None
 
     if parsed_query:
-        # Build query based on parsed terms
+        term_queries = [
+            build_query_for_parsed_term(term) for term in parsed_query["terms"]
+        ]
         if parsed_query["has_or"]:
-            # Build a bool query with should clauses (OR logic)
             base_query: dict[str, Any] = {
-                "bool": {
-                    "should": [
-                        build_query_for_parsed_term(term)
-                        for term in parsed_query["terms"]
-                    ],
-                    "minimum_should_match": 1,
-                }
+                "bool": {"should": term_queries, "minimum_should_match": 1}
             }
+        elif len(term_queries) == 1:
+            base_query = term_queries[0]
         else:
-            # Single phrase query without OR
-            # Should only have one term since has_or is False
-            if len(parsed_query["terms"]) == 1:
-                base_query = build_query_for_parsed_term(parsed_query["terms"][0])
-            else:
-                # Shouldn't happen, but fall back to match_all
-                base_query = {"match_all": {}}
+            base_query = {"bool": {"must": term_queries}}
     elif query and query.strip():
         # Standard AND query (no phrases, no OR)
-        base_query: dict[str, Any] = build_multi_match_query(query)
+        base_query = build_multi_match_query(query)
     else:
         # No query, match all
         base_query = {"match_all": {}}
