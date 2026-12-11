@@ -73,7 +73,7 @@
         </div>
         {% if dataset_count is not none %}
         <span class="collection-card__dataset-count">
-          {{ dataset_count }} dataset{{ "s" if dataset_count != 1 }} in this collection
+          {{ "{:,}".format(dataset_count) }} dataset{{ "s" if dataset_count != 1 }} in this collection
         </span>
         {% endif %}
       </div>

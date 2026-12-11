@@ -40,6 +40,7 @@ from app.search.reader import InvalidCursorError
 
 from . import htmx
 from .api_schemas import (
+    SORT_BY_ENUM,
     KeywordsQuery,
     KeywordsResults,
     LocationDetail,
@@ -114,7 +115,7 @@ def build_page_sequence(cur: int, total_pages: int, edge: int = 1, around: int =
 
 
 SITEMAP_PAGE_SIZE = 10000
-ALLOWED_SORTS = {"relevance", "popularity", "distance", "last_harvested_date"}
+ALLOWED_SORTS = {sort.value for sort in SORT_BY_ENUM}
 
 
 def _homepage_dataset_total(default_total: int) -> int:
@@ -480,11 +481,9 @@ def index():
         pop_doc_by_identifier(datasets, collection)
 
         # get the collection count (regardless of the existing query)
-        collection_data["count"] = len(
-            interface.search_datasets(
-                SearchCriteria.from_values(filters={"collection": collection})
-            ).results
-        )
+        collection_data["count"] = interface.search_datasets(
+            SearchCriteria.from_values(filters={"collection": collection})
+        ).total
 
         # need to get the parent by exact match so using 'slug' because it's a 'keyword'
         parent_db = interface.get_dataset_by_dcat_identifier(collection)
@@ -1275,6 +1274,7 @@ def contact_submit():
     """Handle contact form submission with optional file attachments."""
     honeypot = request.form.get("website", "")
     if honeypot:
+        logger.warning("[CONTACT FORM] Submission blocked: honeypot")
         return redirect(url_for("main.index"))
 
     name = request.form.get("name", "").strip()

@@ -5,6 +5,8 @@ import pytest
 from app.filters import (
     badge_color_stylesheet,
     dcatus_to_schema_org_jsonld,
+    extract_landing_page_url,
+    fill_jsonld_placeholders,
     first_contact_point,
     format_dcat_date,
     format_icon_class,
@@ -53,6 +55,44 @@ class TestFirstContactPoint:
 
     def test_none_returns_empty_dict(self):
         assert first_contact_point(None) == {}
+
+
+class TestFillJsonldPlaceholders:
+    @pytest.mark.parametrize("object_type", ["DataService", "dcat:DataService"])
+    def test_fills_optional_data_service_description(self, object_type):
+        dcatus = {"@type": object_type, "title": "Example service"}
+
+        filled = fill_jsonld_placeholders(dcatus)
+
+        assert filled["description"] == (
+            "No description has been provided for this data service."
+        )
+        assert "description" not in dcatus
+
+    def test_preserves_data_service_description(self):
+        dcatus = {
+            "@type": "DataService",
+            "title": "Example service",
+            "description": "Description from the publisher.",
+        }
+
+        assert fill_jsonld_placeholders(dcatus)["description"] == dcatus["description"]
+
+    @pytest.mark.parametrize("object_type", ["Dataset", "DatasetSeries"])
+    def test_does_not_fill_schema_required_fields(self, object_type):
+        dcatus = {"@type": object_type, "title": "Example"}
+
+        assert fill_jsonld_placeholders(dcatus) == dcatus
+
+
+def test_data_service_jsonld_uses_description_placeholder():
+    jsonld = dcatus_to_schema_org_jsonld(
+        {"@type": "DataService", "title": "Example service"}
+    )
+
+    assert jsonld["description"] == (
+        "No description has been provided for this data service."
+    )
 
 
 def test_dcatus_to_schema_org_jsonld(dcatus_dataset):
@@ -392,3 +432,43 @@ class TestFormatOverlayLabel:
     def test_badge_labels_are_short(self, fmt):
         label = format_overlay_label(fmt)
         assert len(label) <= 4
+
+
+class TestExtractLandingPageUrl:
+    def test_extract_landing_page_url_from_string(self):
+        landing_page = "https://example.gov/dataset/123"
+        result = extract_landing_page_url(landing_page)
+        assert result == "https://example.gov/dataset/123"
+
+    def test_extract_landing_page_url_from_object(self):
+        landing_page = {
+            "@type": "dcat:Resource",
+            "@id": "https://example.gov/dataset/456",
+        }
+        result = extract_landing_page_url(landing_page)
+        assert result == "https://example.gov/dataset/456"
+
+    def test_extract_landing_page_url_from_document_access_url(self):
+        landing_page = {
+            "@type": "Document",
+            "title": "Sample Dataset Landing Page",
+            "accessURL": "https://example.gov/datasets/sample-dcat-3-0",
+        }
+        result = extract_landing_page_url(landing_page)
+        assert result == "https://example.gov/datasets/sample-dcat-3-0"
+
+    def test_extract_landing_page_url_from_array(self):
+        landing_page = [
+            {"@type": "dcat:Resource", "@id": "https://example.gov/dataset/789"}
+        ]
+        result = extract_landing_page_url(landing_page)
+        assert result == "https://example.gov/dataset/789"
+
+    def test_extract_landing_page_url_from_empty(self):
+        assert extract_landing_page_url(None) is None
+        assert extract_landing_page_url("") is None
+        assert extract_landing_page_url([]) is None
+
+    def test_extract_landing_page_url_from_invalid(self):
+        assert extract_landing_page_url({"invalid": "format"}) is None
+        assert extract_landing_page_url(123) is None
