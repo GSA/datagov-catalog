@@ -103,6 +103,23 @@ def test_dataset_to_document_indexes_access_level(sample_dataset):
     assert document["access_level"] == "restricted public"
 
 
+def test_dataset_to_document_lowercases_access_level(sample_dataset):
+    sample_dataset.dcat["accessLevel"] = " Non-Public "
+
+    document = DatasetDocument(sample_dataset).dataset_to_document()
+
+    assert document["access_level"] == "non-public"
+
+
+def test_dataset_to_document_missing_access_level_is_empty(sample_dataset):
+    sample_dataset.dcat.pop("accessLevel", None)
+    sample_dataset.dcat.pop("accessRights", None)
+
+    document = DatasetDocument(sample_dataset).dataset_to_document()
+
+    assert document["access_level"] == ""
+
+
 def test_dataset_to_document_normalizes_access_rights(sample_dataset):
     sample_dataset.dcat["accessRights"] = "public"
 
