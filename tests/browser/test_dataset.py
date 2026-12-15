@@ -166,7 +166,22 @@ def test_dcat_3_0_normalized_fields(page):
     ).to_be_visible()
 
     resources_section = page.locator(".resources-section")
-    expect(resources_section.get_by_text("4 resources available")).to_be_visible()
+    expect(resources_section.get_by_text("5 resources available")).to_be_visible()
+
+    landing_page_resource = resources_section.locator(
+        ".resources-list__item--landing-page"
+    )
+    expect(landing_page_resource.locator(".resources-list__name")).to_have_text(
+        "Landing Page"
+    )
+    expect(landing_page_resource.locator(".resources-list__format")).to_have_text(
+        "LINK"
+    )
+    expect(
+        landing_page_resource.locator(
+            "a[href='https://example.gov/datasets/sample-dcat-3-0']"
+        )
+    ).to_be_visible()
 
     csv_resource = resources_section.locator(".resources-list__item").filter(
         has_text="Sample CSV Data File"

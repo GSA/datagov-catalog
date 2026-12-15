@@ -85,6 +85,13 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
 
+    - name: Configure pipx
+      shell: bash
+      run: |
+        echo "PIPX_HOME=${RUNNER_TEMP}/pipx" >> "$GITHUB_ENV"
+        echo "PIPX_BIN_DIR=${RUNNER_TEMP}/pipx-bin" >> "$GITHUB_ENV"
+        echo "${RUNNER_TEMP}/pipx-bin" >> "$GITHUB_PATH"
+
     - name: Install Poetry
       uses: abatilo/actions-poetry@v3
       with:

@@ -105,7 +105,7 @@
                 {% else %}
                     <p class="text-base-dark margin-bottom-0">
                     <span class="text-heavy text-secondary font-sans-lg">{{ "{:,}".format(total) }}</span>
-                    dataset {{s if total > 1 }} in this collection
+                    dataset{{ "s" if total != 1 }} in this collection
                     </p>
                 {% endif %}
               {% endif %}

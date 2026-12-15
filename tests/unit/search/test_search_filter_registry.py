@@ -6,7 +6,11 @@ from app.search.queries import (
     build_parents_with_children_query,
     visible_filter_query_params,
 )
-from app.search.queries.registry import build_multi_match_query, build_phrase_query
+from app.search.queries.registry import (
+    build_base_query,
+    build_multi_match_query,
+    build_phrase_query,
+)
 
 
 def test_has_download_filter_parses_and_builds_clause():
@@ -69,3 +73,53 @@ def test_search_queries_include_access_level():
     assert {
         "match_phrase": {"access_level": {"query": "restricted public"}}
     } in phrase_fields
+
+
+def test_base_query_requires_phrase_and_word_without_or():
+    assert build_base_query('"baby names" california') == {
+        "bool": {
+            "must": [
+                build_phrase_query("baby names"),
+                build_multi_match_query("california"),
+            ]
+        }
+    }
+
+
+def test_base_query_requires_both_phrases_without_or():
+    assert build_base_query('"baby names" "birth records"') == {
+        "bool": {
+            "must": [
+                build_phrase_query("baby names"),
+                build_phrase_query("birth records"),
+            ]
+        }
+    }
+
+
+def test_base_query_with_unclosed_quote_requires_every_word():
+    assert build_base_query('"baby names california') == {
+        "bool": {
+            "must": [
+                build_multi_match_query('"baby'),
+                build_multi_match_query("names"),
+                build_multi_match_query("california"),
+            ]
+        }
+    }
+
+
+def test_base_query_single_phrase_is_unwrapped():
+    assert build_base_query('"baby names"') == build_phrase_query("baby names")
+
+
+def test_base_query_with_or_matches_either_term():
+    assert build_base_query('"baby names" OR california') == {
+        "bool": {
+            "should": [
+                build_phrase_query("baby names"),
+                build_multi_match_query("california"),
+            ],
+            "minimum_should_match": 1,
+        }
+    }
