@@ -4151,8 +4151,24 @@ def test_contact_submit_blocks_honeypot(db_client, caplog, form_type, htmx, webs
                 headers={"HX-Request": "true"} if htmx else {},
             )
 
-    assert response.status_code == 302
-    assert urlparse(response.location).path == "/"
+    if htmx:
+        # A redirect would be followed by HTMX and swap the home page into the modal.
+        assert response.status_code == 200
+        soup = BeautifulSoup(response.data, "html.parser")
+        alert = soup.select_one(".usa-alert--error")
+        assert "error sending your message" in alert.get_text()
+        assert soup.find("html") is None
+    else:
+        assert response.status_code == 302
+        assert urlparse(response.location).path == "/"
+        with db_client.session_transaction() as session:
+            assert session["_flashes"] == [
+                (
+                    "error",
+                    "Sorry, there was an error sending your message. "
+                    "Please try again later.",
+                )
+            ]
     mock_send.assert_not_called()
     records = [record for record in caplog.records if record.name == "app.routes"]
     assert len(records) == 1
