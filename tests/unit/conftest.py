@@ -66,13 +66,23 @@ def app():
     yield app
 
 
-@pytest.fixture(autouse=True)
-def dbapp(app):
+@pytest.fixture(scope="session")
+def db_schema(app):
     with app.app_context():
-        # clear the database completely
         db.drop_all()
-        # Make the tables from the models schema
         db.create_all()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def dbapp(app, db_schema):
+    with app.app_context():
+        db.session.remove()
+        # Rebuilding the schema per test was most of the suite's runtime.
+        # DELETE is ~25x faster here, and no table has a sequence to reset.
+        for table in reversed(db.metadata.sorted_tables):
+            db.session.execute(table.delete())
+        db.session.commit()
         yield app
 
 

@@ -26,7 +26,7 @@ update-dependencies: ## Updates requirements.txt and requirements_dev.txt from p
 	poetry export --without-hashes --without=dev --format=requirements.txt > requirements.txt
 	poetry export --without-hashes --only=dev --format=requirements.txt > requirements-dev.txt
 
-test-ci: up test
+test-ci: up-test-services test
 
 test:
 	poetry run pytest tests/unit/
@@ -53,6 +53,9 @@ test-browser-with-data: up load-test-data test-browser ## Runs accessibility tes
 
 up: ## Sets up local flask  docker environment.
 	docker compose up -d --wait
+
+up-test-services: ## Starts only the services host-side unit tests use (no app image build)
+	docker compose up -d --wait db opensearch
 
 up-debug: ## Sets up local docker environment with VSCODE debug support enabled
 	docker compose -f docker-compose.yml -f docker-compose_debug.yml up -d --wait
