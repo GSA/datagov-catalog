@@ -73,15 +73,30 @@ jobs:
           poetry run python -c "import app.routes, app.commands, app.models"
           poetry install
 
-      - name: Check for OpenSearch mappings drift vs harvester
-        continue-on-error: true
+  # Fails visibly on the PR when mappings drift, but is not a required check,
+  # so it never blocks merging. See GSA/data.gov#6210.
+  mappings-drift:
+    runs-on: ubuntu-latest
+    name: OpenSearch mappings drift vs harvester
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Diff mappings.py against harvester main
         run: |
-          if curl -sf -o /tmp/harvester-mappings.py \
-              https://raw.githubusercontent.com/GSA/datagov-harvester/main/search/mappings.py; then
-            diff <(tail -n +2 /tmp/harvester-mappings.py) <(tail -n +2 app/search/mappings.py) || \
-              echo "::warning::app/search/mappings.py has drifted from harvester's vendored copy. See GSA/data.gov#6210."
-          else
-            echo "harvester/search/mappings.py not found on main yet (GSA/data.gov#6209 not merged); skipping."
+          curl -sf -o /tmp/harvester-mappings.py \
+            https://raw.githubusercontent.com/GSA/datagov-harvester/main/search/mappings.py
+          if ! diff -u <(tail -n +2 /tmp/harvester-mappings.py) <(tail -n +2 app/search/mappings.py) > /tmp/mappings.diff; then
+            echo "::warning file=app/search/mappings.py,line=1::app/search/mappings.py has drifted from harvester's copy. See GSA/data.gov#6210."
+            {
+              echo "### OpenSearch mappings drift vs harvester"
+              echo '```diff'
+              cat /tmp/mappings.diff
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
 
   test-browser:
