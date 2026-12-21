@@ -10,4 +10,4 @@ def test_parent_identifier_field_mapping():
 
 
 def test_access_level_field_mapping():
-    assert MAPPINGS["properties"]["access_level"]["type"] == "text"
+    assert MAPPINGS["properties"]["access_level"] == {"type": "keyword"}
