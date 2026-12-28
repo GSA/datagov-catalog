@@ -2,6 +2,7 @@
 
 from bs4 import BeautifulSoup
 
+from app.search.formats import FORMAT_BUCKETS
 from app.search.queries import API_CONTEXT, FILTERS
 
 
@@ -52,6 +53,15 @@ class TestOpenAPI:
 
         org_slug = next(param for param in params if param.get("name") == "org_slug")
         assert "case-insensitive" in org_slug["description"]
+
+    def test_search_format_parameter_lists_supported_formats(self, db_client):
+        resp = db_client.get("/openapi.json")
+
+        params = resp.json["paths"]["/search"]["get"]["parameters"]
+        format_param = next(param for param in params if param.get("name") == "format")
+
+        assert format_param["schema"]["type"] == "array"
+        assert set(format_param["schema"]["items"]["enum"]) == set(FORMAT_BUCKETS)
 
     def test_openapi_docs(self, db_client):
         """The Swagger docs can be loaded."""

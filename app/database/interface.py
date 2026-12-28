@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 from psycopg.errors import SerializationFailure
-from sqlalchemy import func, or_
+from sqlalchemy import exists, func, or_
 from sqlalchemy.exc import OperationalError
 
 from app.models import (
@@ -208,11 +208,8 @@ class CatalogDBInterface:
         query = self.db.query(Organization)
 
         if ignore_empty_orgs:
-            query = (
-                self.db.query(Organization)
-                .outerjoin(Organization.datasets)
-                .group_by(Organization.id)
-                .having(func.count(Dataset.id) > 0)
+            query = query.filter(
+                exists().where(Dataset.organization_id == Organization.id)
             )
 
         if search:

@@ -25,11 +25,6 @@ MAPPINGS = {
             "analyzer": TEXT_ANALYZER,
             "search_analyzer": TEXT_ANALYZER,
         },
-        "access_level": {
-            "type": "text",
-            "analyzer": TEXT_ANALYZER,
-            "search_analyzer": TEXT_ANALYZER,
-        },
         "publisher": {
             "type": "text",
             "analyzer": TEXT_ANALYZER,
@@ -42,6 +37,7 @@ MAPPINGS = {
                 },
             },
         },
+        "access_level": {"type": "keyword"},
         "keyword": {
             "type": "text",
             "analyzer": TEXT_ANALYZER,
@@ -72,6 +68,8 @@ MAPPINGS = {
         },
         "has_spatial": {"type": "boolean"},
         "has_download": {"type": "boolean"},
+        "distribution_formats": {"type": "keyword"},
+        "downloadable_formats": {"type": "keyword"},
         "popularity": {"type": "integer"},
         "organization": {
             "type": "nested",

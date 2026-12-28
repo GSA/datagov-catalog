@@ -91,6 +91,58 @@
             {% endfor %}
         </fieldset>
         {% endcall %}
+        {% elif section.renderer == 'data_files' %}
+        {% call render_filter_accordion_section(
+            section.section_id,
+            section.label,
+            is_active=section.is_active,
+            active_summary=section.active_summary,
+            subtitle=section.subtitle,
+            extra_classes='margin-bottom-2',
+            button_id=section.button_id
+        ) %}
+        <fieldset class="usa-fieldset" aria-labelledby="{{ section.button_id }}">
+            <legend class="usa-sr-only">Downloads</legend>
+            {% for option in section.options %}
+            <div class="usa-checkbox">
+                <input
+                    class="usa-checkbox__input"
+                    id="{{ option.input_id }}"
+                    type="checkbox"
+                    name="{{ section.field_name }}"
+                    value="{{ option.value }}"
+                    {% if option.value in section["values"] %}checked{% endif %}
+                >
+                <label class="usa-checkbox__label" for="{{ option.input_id }}">{{ option.label }}</label>
+            </div>
+            {% endfor %}
+        </fieldset>
+        {% if section.visible_format_options %}
+        {% macro format_checkbox(option, field_name, selected) %}
+            <div class="usa-checkbox">
+                <input
+                    class="usa-checkbox__input"
+                    id="{{ option.input_id }}"
+                    type="checkbox"
+                    name="{{ field_name }}"
+                    value="{{ option.value }}"
+                    {% if option.value in selected %}checked{% endif %}
+                >
+                <label class="usa-checkbox__label" for="{{ option.input_id }}">{{ option.label }} ({{ option.count }})</label>
+            </div>
+        {% endmacro %}
+        <fieldset class="usa-fieldset margin-top-2">
+            <legend class="text-bold font-body-xs">File format</legend>
+            {% for option in section.visible_format_options %}{{ format_checkbox(option, section.format_field_name, section.selected_formats) }}{% endfor %}
+            {% if section.extra_format_options %}
+            <details class="filter-more-formats">
+                <summary>Show more formats</summary>
+                {% for option in section.extra_format_options %}{{ format_checkbox(option, section.format_field_name, section.selected_formats) }}{% endfor %}
+            </details>
+            {% endif %}
+        </fieldset>
+        {% endif %}
+        {% endcall %}
         {% elif section.renderer == 'radio_group' %}
         {% call render_filter_accordion_section(
             section.section_id,

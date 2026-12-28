@@ -9,15 +9,18 @@ from app.search.queries.filters.base import (
     FilterOption,
     get_value,
     parse_bool_param,
+    selection_summary,
 )
 
 HAS_DOWNLOAD_OPTIONS = (
     FilterOption(
         value="true",
-        label="Only show datasets with a downloadable file",
+        label="Has a downloadable file",
         input_id="filter-has-download-checkbox",
     ),
 )
+
+VISIBLE_FORMAT_COUNT = 8
 
 
 def _clause(criteria, value: bool) -> dict | None:
@@ -26,15 +29,46 @@ def _clause(criteria, value: bool) -> dict | None:
     return None
 
 
+def _format_options(selected: list[str], counts: dict[str, int]) -> list[dict]:
+    formats = sorted(
+        set(counts) | set(selected),
+        key=lambda name: (name not in selected, -counts.get(name, 0), name),
+    )
+    return [
+        {
+            "value": name,
+            "label": name,
+            "count": counts.get(name, 0),
+            "input_id": f"filter-format-{name.lower().replace(' ', '-')}",
+        }
+        for name in formats
+    ]
+
+
+def _active_summary(has_download: bool, selected: list[str]) -> str | None:
+    if has_download and not selected:
+        return HAS_DOWNLOAD_OPTIONS[0].label
+    if has_download:
+        return f"{HAS_DOWNLOAD_OPTIONS[0].label}, {selection_summary(selected)}"
+    return selection_summary(selected)
+
+
 def _section(criteria, context) -> dict:
-    value = criteria.get_filter("has_download") or False
+    has_download = bool(criteria.get_filter("has_download"))
+    selected = criteria.get_filter("file_format", [])
+    options = _format_options(selected, context.get("contextual_format_counts") or {})
     return {
         "field_name": "has_download",
-        "values": ["true"] if value else [],
-        "subtitle": "Datasets with direct data download",
+        "values": ["true"] if has_download else [],
+        "subtitle": "Downloadable files and file formats",
         "section_id": "filter-has-download",
         "button_id": "has-download-label",
-        "active_summary": HAS_DOWNLOAD_OPTIONS[0].label if value else None,
+        "is_active": has_download or bool(selected),
+        "active_summary": _active_summary(has_download, selected),
+        "format_field_name": "format",
+        "selected_formats": selected,
+        "visible_format_options": options[:VISIBLE_FORMAT_COUNT],
+        "extra_format_options": options[VISIBLE_FORMAT_COUNT:],
     }
 
 
@@ -43,8 +77,8 @@ HAS_DOWNLOAD_FILTER = FilterDefinition(
     query_params=("has_download",),
     parse_contexts=(MAIN_CONTEXT, API_CONTEXT, ORGANIZATION_CONTEXT),
     ui_contexts=(MAIN_CONTEXT, ORGANIZATION_CONTEXT),
-    label="Data Access",
-    renderer="checkbox_group",
+    label="Data Files",
+    renderer="data_files",
     options=HAS_DOWNLOAD_OPTIONS,
     api_query_params=(ApiQueryParam("has_download", field_type="boolean"),),
     parse=lambda args: parse_bool_param(get_value(args, "has_download"), False),

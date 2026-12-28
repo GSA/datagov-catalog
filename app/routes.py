@@ -271,6 +271,14 @@ def _aggregation_count_maps(
     )
 
 
+def _format_counts(aggregations: dict) -> dict[str, int]:
+    return {
+        item["format"]: item["count"]
+        for item in aggregations.get("file_formats", [])
+        if isinstance(item, dict) and "format" in item and "count" in item
+    }
+
+
 def _filter_suggestion_context(
     aggregations: dict | None,
     criteria: SearchCriteria,
@@ -285,6 +293,7 @@ def _filter_suggestion_context(
     context = {
         "contextual_keyword_counts": keyword_counts,
         "contextual_publisher_counts": publisher_counts,
+        "contextual_format_counts": _format_counts(aggs),
         "suggested_keywords": _suggested_keyword_names(aggs, keywords),
         "suggested_publishers": _suggested_publisher_names(aggs, publisher),
     }

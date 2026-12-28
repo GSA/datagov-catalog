@@ -4717,3 +4717,72 @@ def test_organization_detail_loads_base_autocomplete_before_filter_scripts(
 
     assert response.status_code == 200
     _assert_base_autocomplete_loads_first(response.text)
+
+
+def _search_client_with_formats(formats):
+    mock_interface = Mock()
+    mock_interface.search_datasets.return_value = SearchResult(
+        total=0,
+        results=[],
+        search_after=None,
+        aggregations={
+            "keywords": [],
+            "organizations": [],
+            "publishers": [],
+            "file_formats": [
+                {"format": name, "count": count} for name, count in formats.items()
+            ],
+        },
+    )
+    mock_interface.count_all_datasets_in_search.return_value = 0
+    mock_interface.get_organizations.return_value = []
+    return mock_interface
+
+
+def test_index_renders_data_files_filter(db_client):
+    mock_interface = _search_client_with_formats({"CSV": 3})
+
+    with patch("app.routes.interface", mock_interface):
+        html = db_client.get("/").get_data(as_text=True)
+
+    assert "Data Files" in html
+    assert "Has a downloadable file" in html
+    assert "File format" in html
+    assert "CSV (3)" in html
+    assert "Data Access" not in html
+
+
+def test_index_checks_selected_format(db_client):
+    mock_interface = _search_client_with_formats({"CSV": 3, "JSON": 1})
+
+    with patch("app.routes.interface", mock_interface):
+        html = db_client.get("/?format=CSV").get_data(as_text=True)
+
+    soup = BeautifulSoup(html, "html.parser")
+    checked = [
+        box["value"]
+        for box in soup.select('input[name="format"]')
+        if box.has_attr("checked")
+    ]
+    assert checked == ["CSV"]
+
+
+def test_index_filter_form_does_not_duplicate_format_as_hidden_input(db_client):
+    mock_interface = _search_client_with_formats({"CSV": 3})
+
+    with patch("app.routes.interface", mock_interface):
+        html = db_client.get("/?format=CSV").get_data(as_text=True)
+
+    soup = BeautifulSoup(html, "html.parser")
+    assert not soup.select('#filter-form input[type="hidden"][name="format"]')
+    assert soup.select('#filter-form input[type="checkbox"][name="format"]')
+
+
+def test_index_shows_more_formats_when_over_eight(db_client):
+    formats = {f"Format{index}": 20 - index for index in range(9)}
+    mock_interface = _search_client_with_formats(formats)
+
+    with patch("app.routes.interface", mock_interface):
+        html = db_client.get("/").get_data(as_text=True)
+
+    assert "Show more formats" in html
