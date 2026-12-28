@@ -49,7 +49,8 @@
 | Organization Type | Federal, state, local, etc. |  `org_type` | `organization.organization_type` | 
 | Publisher Filter | Filter by publisher metadata |  `publisher` | `publisher.normalized` | 
 | Spatial Data | Filter by geospatial or non-geospatial datasets | `spatial_filter` | `has_spatial` |
-| Data Access | Datasets with downloadable files |  `has_download` | `has_download` |
+| Data Files | Datasets with downloadable files |  `has_download` | `has_download` |
+| File format | Datasets with a distribution in a given format | `format` | `distribution_formats` / `downloadable_formats` |
 
 # New Relic Analysis
 the telemetry we send to new relic isn't filtered by bots so the results are skewed. you can certainly

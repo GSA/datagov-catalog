@@ -65,6 +65,7 @@ def build_filter_sections(
     contextual_keyword_counts=None,
     contextual_org_counts=None,
     contextual_publisher_counts=None,
+    contextual_format_counts=None,
     search_result_geometries=None,
 ) -> list[dict]:
     context = {
@@ -75,6 +76,7 @@ def build_filter_sections(
         "contextual_keyword_counts": contextual_keyword_counts,
         "contextual_org_counts": contextual_org_counts,
         "contextual_publisher_counts": contextual_publisher_counts,
+        "contextual_format_counts": contextual_format_counts,
         "search_result_geometries": search_result_geometries,
     }
     sections = []
