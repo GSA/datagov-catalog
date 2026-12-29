@@ -13,6 +13,7 @@ from email.mime.text import MIMEText
 from functools import wraps
 from pathlib import Path
 from typing import Callable, TypeVar
+from urllib.parse import urlparse
 from uuid import UUID
 from xml.etree import ElementTree
 
@@ -53,7 +54,13 @@ def valid_id_required(func: F) -> F:
 
 
 def normalize_site_url(site_url: str) -> str:
-    return site_url.strip("https://")
+    """Normalize a site URL into a host[:port] value suitable for SERVER_NAME."""
+    cleaned = site_url.strip()
+    if "://" in cleaned:
+        parsed = urlparse(cleaned)
+        if parsed.netloc:
+            return parsed.netloc
+    return cleaned.rstrip("/")
 
 
 def pop_doc_by_identifier(os_docs: list, identifier: str) -> dict | None:
