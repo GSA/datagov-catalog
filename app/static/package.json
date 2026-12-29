@@ -43,8 +43,7 @@
     "sass": "^1.109.0",
     "typescript": "^7.0.2",
     "vinyl-buffer": "^1.0.1",
-    "vinyl-source-stream": "^2.0.0",
-    "vite": "^8.4.2"
+    "vinyl-source-stream": "^2.0.0"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "^4.62.0"
