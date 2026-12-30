@@ -8,6 +8,7 @@ from app.search.queries.filters.base import (
     SortValidationError,
 )
 from app.search.queries.filters.collection import COLLECTION_FILTER
+from app.search.queries.filters.file_format import FILE_FORMAT_FILTER
 from app.search.queries.filters.geography import GEOGRAPHY_FILTER
 from app.search.queries.filters.has_download import HAS_DOWNLOAD_FILTER
 from app.search.queries.filters.keyword import KEYWORD_FILTER
@@ -40,4 +41,5 @@ FILTERS = (
     COLLECTION_FILTER,
     THEME_FILTER,
     HAS_DOWNLOAD_FILTER,
+    FILE_FORMAT_FILTER,
 )

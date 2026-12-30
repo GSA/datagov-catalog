@@ -11,3 +11,8 @@ def test_parent_identifier_field_mapping():
 
 def test_access_level_field_mapping():
     assert MAPPINGS["properties"]["access_level"] == {"type": "keyword"}
+
+
+def test_format_field_mappings():
+    assert MAPPINGS["properties"]["distribution_formats"] == {"type": "keyword"}
+    assert MAPPINGS["properties"]["downloadable_formats"] == {"type": "keyword"}

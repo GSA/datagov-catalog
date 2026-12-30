@@ -13,6 +13,24 @@ Issues that result in an entry in this changelog should be labeled
 
 ### Added
 
+#### Search filter by file format
+
+**Issue:** GSA/data.gov#6614  
+**Endpoints:** `GET /search`, `GET /api/v1/search`
+
+Use the repeatable `format` parameter to return datasets that have a
+distribution in the given format. For example:
+`/api/v1/search?q=finance&format=CSV&format=JSON`. A dataset matches when a
+distribution's declared `mediaType`, `format`, or download URL extension maps
+to the requested format. Keywords and descriptions are not considered, and
+multiple values match any of the formats. Combine with `has_download=true` to
+require that the file itself has a `downloadURL`. Supported values: `CSV`,
+`JSON`, `XML`, `Excel`, `PDF`, `ZIP`, `TIFF`, `Shapefile`, `NetCDF`, `KML`,
+`GeoJSON`, `Images`, `Text`, `API`, `Other`, `Unknown`. Other values return a
+validation error.
+
+**Compatibility:** Additive. Requests without `format` are unchanged.
+
 #### Alphabetical dataset search ordering
 
 **Issue:** GSA/data.gov#6512  
@@ -53,6 +71,18 @@ for backward compatibility and continue to work exactly as before, returning
 the same responses without redirects.
 
 ### Changed
+
+#### has_download excludes web-page-only downloads
+
+**Issue:** GSA/data.gov#6614  
+**Endpoints:** `GET /search`, `GET /api/v1/search`
+
+`has_download=true` no longer matches datasets whose only downloads are
+declared as web pages (`text/html`), about 0.8% of datasets. Downloads declared
+as `application/octet-stream` or `placeholder/value` still match and are
+reported under the `Unknown` format.
+
+**Compatibility:** Narrows results for `has_download=true`.
 
 #### Organizations list excludes organizations with no datasets
 

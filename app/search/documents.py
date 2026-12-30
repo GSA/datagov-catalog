@@ -5,6 +5,7 @@ from typing import Any
 
 from app.models import Dataset
 from app.search.config import DEFAULT_CATALOG_BASE_URL, INDEX_NAME
+from app.search.formats import format_buckets, is_downloadable
 from app.search.spatial import calc_geometry_centroid
 from app.search.transforms import DcatIndexTransformer, coerce_access_level
 
@@ -92,10 +93,12 @@ class DatasetDocument:
             or dataset.translated_spatial is not None
             or has_spatial_theme
         )
+        distributions = dataset.dcat.get("distribution")
+        if not isinstance(distributions, list):
+            distributions = []
         has_download = any(
-            isinstance(distribution, dict)
-            and str(distribution.get("downloadURL") or "").strip()
-            for distribution in (dataset.dcat.get("distribution") or [])
+            isinstance(distribution, dict) and is_downloadable(distribution)
+            for distribution in distributions
         )
         nested_dcat = self._normalize_dcat_dates(dataset.dcat)
         spatial_centroid = calc_geometry_centroid(dataset.translated_spatial)
@@ -131,6 +134,10 @@ class DatasetDocument:
             "identifier": index_fields["identifier"],
             "has_spatial": has_spatial,
             "has_download": has_download,
+            "distribution_formats": format_buckets(distributions),
+            "downloadable_formats": format_buckets(
+                distributions, downloadable_only=True
+            ),
             "organization": organization,
             "distribution_titles": index_fields["distribution_titles"],
             "popularity": popularity,
