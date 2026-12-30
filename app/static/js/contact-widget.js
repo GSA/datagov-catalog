@@ -88,16 +88,11 @@
 
           if (alertElement.classList.contains('usa-alert--success')) {
             showToast(message, 'success');
+            const form = event.detail.requestConfig.elt;
             setTimeout(function() {
               closePanel();
-              const form = event.detail.elt;
               if (form && form.tagName === 'FORM') {
                 form.reset();
-                const formType = form.querySelector('input[name="form_type"]').value;
-                const fileList = document.getElementById(formType + '-file-list');
-                if (fileList) {
-                  fileList.innerHTML = '';
-                }
               }
             }, 500);
           } else {
@@ -179,6 +174,11 @@
 
       const MAX_FILES = 5;
       let selectedFiles = [];
+
+      fileInput.form.addEventListener('reset', function() {
+        selectedFiles = [];
+        fileList.innerHTML = '';
+      });
 
       fileInput.addEventListener('change', function(e) {
         const newFiles = Array.from(e.target.files);
