@@ -119,7 +119,12 @@ def create_app(config_name: str = "local") -> APIFlask:
     register_template_filters(app)
 
     @app.after_request
-    def set_html_cache_control(response):
+    def set_cache_headers(response):
+        # Search serves HTML or JSON at the same URL depending on HX-Request.
+        # Vary both representations, including when local caching is disabled.
+        if request.endpoint == "api.search":
+            response.vary.add("HX-Request")
+
         if is_local:
             return response
 
