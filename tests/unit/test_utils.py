@@ -1,6 +1,8 @@
 from unittest.mock import MagicMock, patch
 
-from app.utils import send_email
+import pytest
+
+from app.utils import normalize_site_url, send_email
 
 
 def test_send_email_with_valid_inputs():
@@ -59,3 +61,23 @@ def test_send_email_validates_recipient_format():
     )
 
     assert result is False
+
+
+@pytest.mark.parametrize(
+    ("raw_url", "expected"),
+    [
+        ("https://catalog.data.gov", "catalog.data.gov"),
+        ("https://catalog.data.gov/", "catalog.data.gov"),
+        ("https://staging.data.gov", "staging.data.gov"),
+        ("https://status.data.gov/", "status.data.gov"),
+        ("https://test.gov/subpath", "test.gov"),
+        ("http://localhost:8080/", "localhost:8080"),
+        ("http://0.0.0.0:8080", "0.0.0.0:8080"),
+        ("0.0.0.0:8080", "0.0.0.0:8080"),
+        ("  https://staging.data.gov/  ", "staging.data.gov"),
+        ("", ""),
+    ],
+)
+def test_normalize_site_url(raw_url, expected):
+    """Verify normalize_site_url strips scheme without corrupting hostnames."""
+    assert normalize_site_url(raw_url) == expected
